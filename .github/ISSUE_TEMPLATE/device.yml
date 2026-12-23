@@ -1,0 +1,15 @@
+name: Request another device
+description: Share a model and build for compatibility research
+body:
+  - type: input
+    id: model
+    attributes:
+      label: Model, hardware identifier and firmware build
+      description: Omit device serial numbers.
+    validations:
+      required: true
+  - type: textarea
+    id: platform
+    attributes:
+      label: Known Android, kernel and USB capabilities
+      description: Leave unsupported devices untouched. Do not upload backups or firmware.

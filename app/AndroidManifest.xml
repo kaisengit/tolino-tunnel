@@ -1,0 +1,26 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="local.tolino.tunnel" android:versionCode="9" android:versionName="0.7.2">
+ <uses-sdk android:minSdkVersion="19" android:targetSdkVersion="19"/>
+ <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE"/>
+ <uses-permission android:name="android.permission.INTERNET"/>
+ <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
+ <uses-permission android:name="android.permission.ACCESS_WIFI_STATE"/>
+ <application android:allowBackup="false" android:label="Tolino Tunnel" android:theme="@android:style/Theme.Holo.Light.NoActionBar">
+  <service android:name=".WifiRecovery" android:exported="false"/>
+  <receiver android:name=".WifiRecovery$Receiver" android:exported="false">
+   <intent-filter>
+    <action android:name="android.net.conn.CONNECTIVITY_CHANGE"/>
+    <action android:name="android.net.wifi.STATE_CHANGE"/>
+    <action android:name="android.net.wifi.WIFI_STATE_CHANGED"/>
+   </intent-filter>
+  </receiver>
+  <activity android:name=".Main" android:windowSoftInputMode="adjustResize" android:exported="true">
+   <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+   <intent-filter>
+    <action android:name="android.intent.action.VIEW"/>
+    <category android:name="android.intent.category.DEFAULT"/>
+    <category android:name="android.intent.category.BROWSABLE"/>
+    <data android:scheme="tolinotunnel" android:host="control"/>
+   </intent-filter>
+  </activity>
+ </application>
+</manifest>

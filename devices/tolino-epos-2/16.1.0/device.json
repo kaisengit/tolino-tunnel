@@ -1,0 +1,17 @@
+{
+  "name": "Tolino Epos 2",
+  "hardware": "E80K00",
+  "build": "KOT49H.120779.b5779db",
+  "sdk": "19",
+  "abi": "armeabi-v7a",
+  "ota": "https://download.pageplace.de/ereader/16.1.0/OS44/update.zip",
+  "sha256": "d2d25addb0c2bff9dfb3e1bcbe0af5b3e860ada1d3424ce60580ef6f1c8fa57e",
+  "boot": {
+    "size": 6258688,
+    "sha256": "b20fe641bb312665e5e2e8fb99f97ca667dae286dc46dfb13e441207c63495f4"
+  },
+  "recovery": {
+    "size": 33554432,
+    "sha256": "bd69462a3ab63422fab0fa55f702d916abddc448a345f031bd8fa28543904560"
+  }
+}

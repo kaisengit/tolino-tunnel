@@ -1,0 +1,23 @@
+name: Report a problem
+description: Help reproduce a setup, connection or KOReader problem
+body:
+  - type: markdown
+    attributes:
+      value: "Leave out credentials, profiles, addresses, serials, images and unfiltered logs."
+  - type: input
+    id: reader
+    attributes:
+      label: Reader model and firmware build
+    validations:
+      required: true
+  - type: input
+    id: components
+    attributes:
+      label: App, service and plugin versions
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Steps, expected behavior and actual result
+      description: Include the last successful stage and only the redacted error text.
+    validations:
+      required: true

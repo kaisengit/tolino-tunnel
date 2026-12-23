@@ -1,0 +1,55 @@
+name: Source checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  source:
+    timeout-minutes: 15
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: '1.23.12'
+      - run: python -B -m unittest discover -s tests -v
+      - run: python -B tools/check-source.py
+      - run: go mod download && go mod verify
+      - run: go test -v ./...
+      - run: go vet ./...
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y lua5.1
+          lua5.1 tests/plugin.lua
+  windows:
+    timeout-minutes: 15
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: '1.23.12'
+      - name: Install Android build tools with the runner JDK
+        shell: pwsh
+        run: |
+          $sdk = $env:ANDROID_HOME
+          & "$sdk\cmdline-tools\latest\bin\sdkmanager.bat" "platforms;android-19" "build-tools;29.0.3"
+          if ($LASTEXITCODE) {throw 'SDK installation failed'}
+          "ANDROID_SDK_ROOT=$sdk" >> $env:GITHUB_ENV
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '8'
+      - name: Test and build with disposable signing material
+        shell: powershell
+        run: |
+          $out = Join-Path $env:RUNNER_TEMP 'tolino'
+          .\tools\test-app.ps1
+          .\tools\build-app.ps1 -OutDir $out -SigningDir "$out\signing"
+          .\tools\build-service.ps1 -OutDir $out -AppUid 10123 -Tests
