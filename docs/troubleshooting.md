@@ -9,6 +9,7 @@
 | Cannot resolve endpoint | Join working Wi-Fi and use **Check endpoint**. The VPN DNS server is unavailable until after connection. |
 | Waiting for handshake | Send traffic to an allowed private destination. Check the server's peer settings and UDP reachability. |
 | Idle or stale | Refresh after requesting a private resource. Keepalives and handshakes run on separate schedules. |
+| Route cleanup pending | The tunnel is down. Retry **Disconnect**. If the route cannot be verified, restart the reader. A reboot ends a temporary test. |
 | DNS restore pending | The tunnel is down. Traffic can use Wi-Fi directly. Retry **Disconnect** once. If it persists, restart the reader normally, wait for Wi-Fi and reconnect. Verify a private name before resuming use. A reboot ends a temporary RAM test. |
 | VPN DNS lost | Android restarted its network service. Disconnect and reconnect, then check a private hostname. |
 | Private DNS gives a public answer | Ensure the numeric VPN DNS address is inside allowed IPs. Check whether the app caches results or uses its own resolver. |

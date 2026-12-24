@@ -1,6 +1,9 @@
 # Changes
 
-## Unreleased
+## v0.7.3-alpha.1 · Experimental source release
+
+- Windows USB location and installed APK checks, protected signing passwords and verified endpoint route cleanup.
+- Weekly dependency updates and Linux ARM Go advisory checks.
 
 - Guided Windows setup for the supported stock Epos 2 firmware, with separate preflight, temporary boot, permanent install and restore steps.
 - Device-specific build and backup checks. The installer uses the assigned app UID and the padded digest of the locally tested image.

@@ -30,4 +30,17 @@ jobs:
           GOARCH: arm
           GOARM: '7'
           CGO_ENABLED: '0'
-        run: '"$RUNNER_TEMP/govulncheck" ./service ./tools/backup ./tools/maintenance'
+        shell: bash
+        run: |
+          report="$RUNNER_TEMP/reader-advisories.txt"
+          status=0
+          "$RUNNER_TEMP/govulncheck" ./service ./tools/backup ./tools/maintenance > "$report" || status=$?
+          cat "$report"
+          # Exit 3 means reachable findings. Only the reviewed Windows issue
+          # may stand alone on this Linux build. Scanner errors still fail.
+          if [[ $status == 3 && $(grep -E '^Vulnerability #' "$report") == 'Vulnerability #1: GO-2026-4971' ]] &&
+             grep -Fq 'Panic in Dial and LookupPort when handling NUL byte on Windows in net' "$report"; then
+            echo '::notice::GO-2026-4971 affects Windows only. This scan targets Linux ARM.'
+            exit 0
+          fi
+          exit "$status"

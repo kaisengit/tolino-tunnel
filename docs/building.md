@@ -24,7 +24,19 @@ $out = Join-Path $env:TEMP ("tolino-" + [guid]::NewGuid())
 
 The UID above is synthetic. Never install a service built with a sample UID. The guided installer reads the assigned UID after installing the app.
 
-The Android builder accepts `-Jdk`, `-BuildTools` and `-AndroidJar` for nonstandard layouts. Normal installations keep the signing key and password file together under `%LOCALAPPDATA%\TolinoTunnel\signing`. Protect that directory and back it up privately. An app update must retain the signer and UID.
+The Android builder accepts `-Jdk`, `-BuildTools` and `-AndroidJar` for nonstandard layouts. Normal installations keep the signer under `%LOCALAPPDATA%\TolinoTunnel\signing`. An app update must retain the signer and UID.
+
+### Signing key backup
+
+Windows PowerShell protects the generated password in `password.dpapi` for the current Windows user. Back up `tunnel.jks` and the password separately. A copy of the protected file alone may become unusable after losing the Windows profile. On the original PC, use your password manager's secure import mechanism to save the decrypted value. Keep the signer outside the source tree. Never upload it to GitHub.
+
+To restore on a new Windows account, place the original keystore in the signing folder. From that folder run the following command and enter the saved password at the hidden prompt. It will refuse to overwrite an existing protected file.
+
+```powershell
+Read-Host 'Signing password' -AsSecureString | ConvertFrom-SecureString | Out-File -Encoding ascii -NoClobber password.dpapi
+```
+
+For a legacy signer, back up the original keystore and save the password from `local.pass` in your password manager. Use the same command in a fresh signing directory containing a copy of the original keystore. Test a build there before retiring old copies. The builder refuses legacy plaintext files and incomplete key pairs.
 
 The service builder targets Linux ARMv7 without cgo. It uses a Go build overlay for the pinned wireguard-go revision. This sets a packet batch of eight and disables receive coalescing for that small batch. A plain `go build` omits these changes. The script also produces the peerless backup probe.
 
@@ -36,6 +48,7 @@ In a fresh PowerShell session with native Go and the JDK on PATH, run the follow
 python -B -m unittest discover -s tests -v
 go test ./tools/maintenance
 go test service/config.go service/config_test.go
+go test service/endpoint.go service/endpoint_test.go
 go test service/resolver_state.go service/resolver_state_test.go
 .\tools\test-app.ps1
 ```

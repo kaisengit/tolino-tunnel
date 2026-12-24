@@ -6,7 +6,7 @@
 
 - Check the exact [tested build](../README.md). Back up books, annotations and settings separately. The installer saves only boot and recovery.
 - Prepare the [host tools](building.md). Obtain the [official OS44 firmware ZIP](https://download.pageplace.de/ereader/16.1.0/OS44/update.zip) and keep it outside the checkout. The installer uses it locally to construct images. Do not put the ZIP on the reader.
-- Use a trusted PC and a reliable data cable. Charge the reader to at least 70% for this procedure. Disconnect any other ADB or Fastboot devices.
+- Use a trusted PC and a reliable data cable. Charge the reader to at least 70% for this procedure. Disconnect any other ADB or Fastboot devices. Keep the same cable and USB port throughout. Windows must expose the physical USB location through Get-PnpDevice and Get-PnpDeviceProperty.
 - The reader must already expose developer options and authorize USB debugging. Check `adb devices` for one entry in state `device`. The steps to unlock developer options on an untouched reader have not been independently verified here.
 - Safely eject the Tolino storage volume in Windows. Leave USB attached. Wait for the launcher. Run the following commands at the repository root.
 
@@ -26,7 +26,7 @@ This reads Android properties, battery state, USB activity and the TUN device. I
 
 Use the actual path of the downloaded ZIP. The default private working directory is `%LOCALAPPDATA%\TolinoTunnel\Epos2`. Choose a new directory with `-OutDir` if needed and pass the same path to every later command. Keep it outside cloud sync and the source tree.
 
-This phase **installs the Android app** and makes two RAM boots. It leaves boot and recovery partitions unchanged. The installer checks the ZIP digest and the signature against the reader's OTA certificate, installs a locally signed app, reads its assigned UID and builds the service for it.
+This phase **installs the Android app** and makes two RAM boots. It leaves boot and recovery partitions unchanged. The installer checks the ZIP digest and the signature against the reader's OTA certificate, installs a locally signed app, compares the installed APK with the verified build, reads its assigned UID and builds the service for it.
 
 For each RAM boot, wait for the installer prompt. Power off normally with USB attached. From fully off, hold Power for about 40 seconds. Release as soon as the PC reports Fastboot. This reader exposes Fastboot only briefly. Let the script issue the boot command. Never flash the backup or maintenance image.
 

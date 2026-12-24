@@ -2,7 +2,7 @@
 
 Use WireGuard on a **Tolino Epos 2** to reach a private ebook library from KOReader or another Android app. The reader runs the tunnel itself. Once installed, it needs no PC for everyday use.
 
-**Experimental.** The app and service have run on one reader. The new Windows installer has passed local builds and simulations. A complete installation and restore using these scripts on a stock reader still need hardware testing. Installing the APK alone cannot start a tunnel.
+**Experimental source release.** Earlier builds of the app and service have run on one reader. The new route cleanup has automated tests and still needs a live tunnel test. The new Windows installer has passed local builds and simulations. A complete installation and restore using these scripts on a stock reader still need hardware testing. Installing the APK alone cannot start a tunnel.
 
 | Profile | Edit settings | Connected |
 | :---: | :---: | :---: |

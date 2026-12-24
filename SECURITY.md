@@ -10,7 +10,7 @@ Read the [internal security review](docs/security-review.md) for the open releas
 - The service owns a private Unix socket, permits the configured Android UID and checks the app directory owner. It does not authenticate the signing certificate. Restore stock before uninstalling or replacing the controller. A changed or reused UID is unsafe to rely on.
 - The app stores the profile without additional encryption in private preferences. Shared-storage imports remain readable until removed. Never commit a profile or publish logs, dumps, backups, Wi-Fi names, serials, endpoint addresses or screenshots of a real setup.
 - A manually connected session can resume after Wi-Fi loss. During gaps, and on routes that take priority over the tunnel, packets can travel outside the VPN. There is no kill switch. Apps may use their own DNS.
-- The PC keeps signing material and its password file together. Restrict access. Anyone with both can sign updates. Use separate credentials for distribution builds.
+- The Windows builder protects signing passwords with DPAPI. Software running as the same user can still sign updates. Follow the [signing backup instructions](docs/building.md).
 - The temporary recovery environment permits the attached debugging host to read backup copies or request a narrowly defined write. Use one trusted PC. Leave recovery promptly. Keep USB debugging restricted to trusted hosts.
 
 ## Reporting problems
