@@ -26,10 +26,27 @@ Push-Location $out
 try {Invoke-BuildStep "$bt\aapt.exe" add base.apk classes.dex} finally {Pop-Location}
 Invoke-BuildStep "$bt\zipalign.exe" 4 "$out\base.apk" "$out\aligned.apk"
 $key="$signing\tunnel.jks"
-if(!(Test-Path $key)){
- if(Test-Path "$signing\local.pass"){throw "Missing signing key. Restore the signing directory."}
- [guid]::NewGuid().ToString() | Set-Content -Encoding Ascii "$signing\local.pass"
- Invoke-BuildStep "$bin\keytool.exe" -genkeypair -alias tunnel -keystore $key "-storepass:file" "$signing\local.pass" "-keypass:file" "$signing\local.pass" -keyalg RSA -keysize 3072 -validity 3650 -dname "CN=Tolino Local Build"
+$protected="$signing\password.dpapi"
+if(Test-Path "$signing\local.pass"){throw 'Legacy password file found. Follow docs/building.md before using this signer.'}
+$newKey=!(Test-Path -LiteralPath $key)
+if($newKey -ne (!(Test-Path -LiteralPath $protected))){throw 'Incomplete signer. Restore the signing key and protected password together.'}
+if($newKey){
+    $secret=ConvertTo-SecureString ([guid]::NewGuid().ToString()) -AsPlainText -Force
+}else{
+    $secret=ConvertTo-SecureString (Get-Content -LiteralPath $protected -Raw).Trim()
 }
-Invoke-BuildStep "$bin\java.exe" -jar "$bt\lib\apksigner.jar" sign --ks $key --ks-pass "file:$signing\local.pass" --out "$s\TolinoTunnel.apk" "$out\aligned.apk"
+# Windows PowerShell protects the password with the current user's DPAPI key.
+# Pass the secret to the JDK via the environment, never command-line arguments.
+$old=$env:TOLINO_BUILD_PASSWORD
+try {
+    $env:TOLINO_BUILD_PASSWORD=([System.Net.NetworkCredential]::new('', $secret)).Password
+    if($newKey){
+        $secret | ConvertFrom-SecureString | Out-File -Encoding ascii -NoClobber $protected
+        Invoke-BuildStep "$bin\keytool.exe" -genkeypair -alias tunnel -keystore $key "-storepass:env" TOLINO_BUILD_PASSWORD "-keypass:env" TOLINO_BUILD_PASSWORD -keyalg RSA -keysize 3072 -validity 3650 -dname "CN=Tolino Local Build"
+    }
+    Invoke-BuildStep "$bin\java.exe" -jar "$bt\lib\apksigner.jar" sign --ks $key --ks-pass env:TOLINO_BUILD_PASSWORD --out "$s\TolinoTunnel.apk" "$out\aligned.apk"
+} finally {
+    $env:TOLINO_BUILD_PASSWORD=$old
+    $secret.Dispose()
+}
 Invoke-BuildStep "$bin\java.exe" -jar "$bt\lib\apksigner.jar" verify --verbose --min-sdk-version 19 "$s\TolinoTunnel.apk"

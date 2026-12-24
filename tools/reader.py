@@ -9,6 +9,7 @@ import shutil
 import subprocess
 import sys
 import time
+import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 SPEC = json.loads((ROOT / "devices/tolino-epos-2/16.1.0/device.json").read_text())
@@ -102,9 +103,41 @@ def confirm(message, word):
     require(input(message + "\nType " + word + " to proceed: ").strip() == word, "Cancelled.")
 
 
+def usb_port(fastboot=False):
+    # Compare physical USB parent devices, not ADB interfaces or unreliable
+    # bootloader serials. Only the location path leaves PowerShell.
+    hardware = "18D1&PID_0D02" if fastboot else "1F85&PID_6052"
+    script = r"""
+$ErrorActionPreference = 'Stop'
+$devices = @(Get-PnpDevice -PresentOnly | Where-Object {
+    $_.InstanceId -like 'USB\VID_HARDWARE\*'
+})
+if ($devices.Count -ne 1) {throw 'Expected one matching USB parent device.'}
+(Get-PnpDeviceProperty -InstanceId $devices[0].InstanceId -KeyName DEVPKEY_Device_LocationPaths).Data
+""".replace("HARDWARE", hardware)
+    paths = command("powershell.exe", "-NoProfile", "-Command", script, timeout=12)
+    ports = [p for p in paths.upper().splitlines() if "#USBROOT(" in p and "#USB(" in p]
+    require(len(ports) == 1, "Cannot identify a unique Windows USB port.")
+    return ports[0]
+
+
+def verify_controller(expected):
+    # The local APK has passed apksigner verification. Comparing every byte
+    # also rejects a different signed build. Only the package is pulled.
+    path = shell("pm path " + APP)
+    require(re.fullmatch(r"package:/data/app/local\.tolino\.tunnel-[0-9]+\.apk", path),
+            "Unexpected controller APK path.")
+    with tempfile.TemporaryDirectory() as tmp:
+        apk = Path(tmp) / "installed.apk"
+        adb("pull", path.removeprefix("package:"), str(apk))
+        require(checksum(apk) == expected, "Installed APK differs from the verified signed build.")
+
+
 def ram_boot(path, digest, mode, identity):
     require(checksum(path) == digest, "RAM image changed.")
     require(not command("fastboot", "devices"), "Disconnect other Fastboot devices.")
+    require(devices("device") == identity, "Unexpected reader before RAM boot.")
+    port = usb_port()
     print("Save your work. Power off normally with USB attached. From off, hold Power")
     print("for about 40 seconds. Release when Fastboot appears. Leave USB connected.", flush=True)
     deadline = time.monotonic() + 240
@@ -116,7 +149,10 @@ def ram_boot(path, digest, mode, identity):
             require(not command("adb", "devices").splitlines()[1:], "Unexpected ADB device.")
             print("Release Power now.", flush=True)
             require(checksum(path) == digest, "RAM image changed during wait.")
-            command("fastboot", "boot", str(path), capture=False)
+            require(usb_port(fastboot=True) == port, "Fastboot appeared on a different USB port.")
+            require(len(command("fastboot", "devices").splitlines()) == 1,
+                    "Fastboot enumeration changed.")
+            command("fastboot", "boot", str(path), capture=False, timeout=12)
             break
         time.sleep(0.25)
     else:
@@ -188,8 +224,10 @@ def prepare(out, firmware, identity):
     adb("pull", "/system/etc/security/otacerts.zip", str(out / "tolino-ota.zip"))
     build(out, "verify-ota")
     build(out, "build-app")
+    signed = checksum(out / "TolinoTunnel.apk")
     check_android(identity)
     require("Success" in adb("install", str(out / "TolinoTunnel.apk")), "APK installation failed.")
+    verify_controller(signed)
     uid = app_uid()
     build(out, "build-service", "-AppUid", str(uid))
     image(out, "probe")
@@ -217,6 +255,8 @@ def prepare(out, firmware, identity):
     require(checksum(out / ANDROID) == android_hash and target(out) == digest, "Test image changed.")
     build(out, "build-maintenance", "-Digest", digest)
     image(out, "maintenance")
+    require(checksum(out / "TolinoTunnel.apk") == signed, "Local signed APK changed.")
+    verify_controller(signed)
     state = {"identity": identity, "boot": test_boot, "uid": uid, "target": digest,
              "hashes": {name: checksum(out / name) for name in FILES}}
     (out / "session.json").write_text(json.dumps(state, indent=2))
@@ -250,6 +290,8 @@ def change(out, identity, restore):
         verify_service(identity, state["uid"])
         require(boot_id() == state["boot"], "The tested RAM boot has ended.")
         confirm("Confirm the offline test, VPN traffic, DNS, disconnect and rollback backup.", "TESTED")
+        verify_controller(state["hashes"]["TolinoTunnel.apk"])
+        require(app_uid() == state["uid"], "Controller UID changed before commit.")
     disconnected()
     current, wanted = SPEC["boot"]["sha256"], state["target"]
     if restore:
@@ -292,6 +334,7 @@ def main():
     os.environ["GOTOOLCHAIN"] = "local"
     identity = check_android()
     if args.mode == "check":
+        usb_port()
         require(shell("getprop init.svc.tolino_wg") == "", "Existing service detected. Stock installs only.")
         require(not shell("pm path " + APP).startswith("package:"), "Controller already installed.")
         print("Read-only preflight complete. Partition contents are checked during the backup.")

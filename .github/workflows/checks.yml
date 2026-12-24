@@ -52,4 +52,6 @@ jobs:
           $out = Join-Path $env:RUNNER_TEMP 'tolino'
           .\tools\test-app.ps1
           .\tools\build-app.ps1 -OutDir $out -SigningDir "$out\signing"
+          if (Test-Path "$out\signing\local.pass") {throw 'Unexpected plaintext password'}
+          .\tools\build-app.ps1 -OutDir $out -SigningDir "$out\signing"
           .\tools\build-service.ps1 -OutDir $out -AppUid 10123 -Tests

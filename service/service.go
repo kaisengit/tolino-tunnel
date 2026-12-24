@@ -41,8 +41,7 @@ func stop() {
 		// Run only on real shutdown. The command loop serializes reconnects.
 		debug.FreeOSMemory()
 	}
-	if len(bypass) > 0 {
-		ip(append([]string{"route", "del"}, bypass...)...)
+	if len(bypass) > 0 && clearEndpoint(bypass, ip) {
 		bypass = nil
 	}
 }
@@ -155,6 +154,9 @@ func status() string {
 		if previous != "" {
 			return "ON | DNS restore pending. Tap Disconnect."
 		}
+		if len(bypass) > 0 {
+			return "ON | Route cleanup pending. Tap Disconnect."
+		}
 		return "OFF"
 	}
 	if previous != "" && replaced(netdID()) {
@@ -189,7 +191,7 @@ func command(msg string) string {
 		stop()
 		return status()
 	case "test":
-		if wg != nil || previous != "" {
+		if wg != nil || previous != "" || len(bypass) != 0 {
 			return "Disconnect first"
 		}
 		testingDNS = true
@@ -206,7 +208,7 @@ func command(msg string) string {
 		}
 		return dnsTest()
 	case "check", "start":
-		if wg != nil || previous != "" {
+		if wg != nil || previous != "" || len(bypass) != 0 {
 			return "Disconnect first"
 		}
 		endpoint, raw, _ := strings.Cut(rest, "\n")

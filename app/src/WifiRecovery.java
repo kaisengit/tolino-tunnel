@@ -65,6 +65,7 @@ public class WifiRecovery extends IntentService {
         p.edit().remove("session").remove("resumeIssue").commit();
     }
     static String display(String status,boolean wanted,boolean online,boolean broken){
+        if(status.startsWith("ON | Route cleanup"))return "VPN off | Route cleanup pending. Retry Disconnect. If it persists, restart the reader.";
         if(status.startsWith("ON | DNS restore"))return "VPN off | DNS restore pending. Retry Disconnect. If it persists, restart the reader.";
         if(status.startsWith("ON | DNS reset"))return "VPN DNS lost | Disconnect and reconnect.";
         if(!status.startsWith("ON"))return wanted?(online?"Reconnect pending":"Paused until Wi-Fi returns"):status;
@@ -80,7 +81,7 @@ public class WifiRecovery extends IntentService {
             try{
                 String current=ask("status");
                 if(current.startsWith("ON")){
-                    if(!current.startsWith("ON | DNS ")&&online(this)&&!routeLost())return;
+                    if(!current.startsWith("ON | DNS ")&&!current.startsWith("ON | Route cleanup")&&online(this)&&!routeLost())return;
                     if(!ask("stop").equals("OFF"))return;
                 }
             }catch(IOException e){return;}

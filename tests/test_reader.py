@@ -11,7 +11,7 @@ class ReaderTests(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.out = Path(tmp.name)
         self.state = {"identity": "reader", "uid": 10123, "boot": "live",
-                      "target": "a" * 64, "hashes": {r.MAINT: "b" * 64}}
+                      "target": "a" * 64, "hashes": {"TolinoTunnel.apk": "signed", r.MAINT: "b" * 64}}
         self.stock = r.SPEC["boot"]["sha256"]
 
     def fake(self, name, value=None, **kw):
@@ -62,6 +62,8 @@ class ReaderTests(unittest.TestCase):
 
     def simulate(self, restore=False):
         self.fake("load_state", self.state)
+        self.fake("app_uid", 10123)
+        self.fake("verify_controller")
         self.fake("devices", "reader")
         self.fake("verify_service")
         self.fake("disconnected")
@@ -131,6 +133,7 @@ class ReaderTests(unittest.TestCase):
         self.fake("shell", "")
         self.fake("adb", "Success")
         self.fake("build")
+        self.fake("verify_controller")
         self.fake("check_android")
         self.fake("after_boot")
         self.fake("wait_for")
@@ -166,3 +169,48 @@ class ReaderTests(unittest.TestCase):
         (self.out / "session.json").write_text(r.json.dumps(self.state))
         with self.assertRaisesRegex(RuntimeError, "Changed file"):
             r.load_state(self.out)
+
+    def test_controller_bytes(self):
+        self.fake("shell", "package:/data/app/local.tolino.tunnel-1.apk")
+        self.fake("adb", side_effect=lambda *a: Path(a[-1]).write_bytes(b"installed"))
+        r.verify_controller(r.sha(b"installed"))
+        with self.assertRaisesRegex(RuntimeError, "signed build"):
+            r.verify_controller(r.sha(b"changed"))
+        r.shell.return_value = "package:/data/other.apk"
+        with self.assertRaisesRegex(RuntimeError, "APK path"):
+            r.verify_controller("unexpected")
+
+    def test_changed_controller_blocks_write(self):
+        self.simulate()
+        r.verify_controller.side_effect = RuntimeError("replaced")
+        with self.assertRaisesRegex(RuntimeError, "replaced"):
+            r.change(self.out, "reader", False)
+        r.ram_boot.assert_not_called()
+        r.shell.assert_not_called()
+
+    def test_usb_location(self):
+        cmd = self.fake("command", "PCIROOT(0)#USBROOT(0)#USB(3)\nACPI(1)")
+        self.assertEqual(r.usb_port(), "PCIROOT(0)#USBROOT(0)#USB(3)")
+        for output in ("", "ACPI(1)", "A#USBROOT(0)#USB(3)\nB#USBROOT(0)#USB(4)"):
+            cmd.return_value = output
+            with self.assertRaises(RuntimeError):
+                r.usb_port(True)
+
+    def test_fastboot_transition(self):
+        self.fake("checksum", "ok")
+        self.fake("devices", "reader")
+        self.fake("wait_for")
+        port = self.fake("usb_port")
+        run = self.fake("command")
+        for location, count in (("other", 1), ("same", 2), ("same", 1)):
+            port.side_effect = ["same", location]
+            units = "unit\tfastboot\n" * count
+            run.side_effect = ["", units, "List of devices attached", units, ""]
+            run.reset_mock()
+            if location == "same" and count == 1:
+                r.ram_boot(Path("test.img"), "ok", "device", "reader")
+                self.assertEqual(run.call_args.args[:2], ("fastboot", "boot"))
+            else:
+                with self.assertRaises(RuntimeError):
+                    r.ram_boot(Path("test.img"), "ok", "device", "reader")
+                self.assertFalse(any("boot" in c.args for c in run.call_args_list))
