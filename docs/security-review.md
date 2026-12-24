@@ -62,6 +62,19 @@ Go dependencies are pinned and verified. The firmware archive must match the pin
 
 **Recommendation.** Review pinned action revisions before updating them, keep signing credentials out of pull requests and verify tool downloads. A source scan cannot establish that all personal information has been removed. Review every staged file and every image before publishing.
 
+## Dependabot assessment for the pinned Go modules
+
+The 16 alerts on `go.mod` apply to packages absent from the reader and host dependency graphs. The table maps the reviewed alerts to the [Go vulnerability database](https://pkg.go.dev/vuln/). We use other packages from both modules.
+
+| Module and pinned version | Affected package | Dependabot alert numbers | Go advisory IDs |
+| --- | --- | --- | --- |
+| `golang.org/x/crypto` v0.37.0 | `ssh` | 1, 4–11, 13 | GO-2025-4134, GO-2026-5013 through GO-2026-5020, GO-2026-5023 |
+| Same | `ssh/agent` | 2, 14–16 | GO-2025-4135, GO-2026-5005, GO-2026-5006, GO-2026-5033 |
+| Same | `ssh/knownhosts` | 12 | GO-2026-5021 |
+| `golang.org/x/net` v0.39.0 | `html` | 3 | GO-2026-5028 |
+
+The proposed module upgrades require Go 1.25, which exceeds the reader's kernel support. The reason for dismissal is absence of the affected packages. [CI checks](../tools/check-dependencies.ps1) use `go list -deps -test` on Linux, the Windows maintenance tests, Linux ARM builds and the optimized service overlay. If these imports appear, review the relevant advisories again, reopen applicable alerts and verify fixes before changing the check. Keep security alerts and the weekly Go scan enabled.
+
 ## Checks and limitations
 
 - Go module verification and ARM vet succeeded. The service uses fixed executable paths and argument arrays. The config parser rejects unknown hooks and unexpected peers. The socket limits request size and processing time for reads.
