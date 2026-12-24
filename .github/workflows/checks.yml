@@ -19,6 +19,9 @@ jobs:
       - run: python -B -m unittest discover -s tests -v
       - run: python -B tools/check-source.py
       - run: go mod download && go mod verify
+      - name: Verify reviewed dependency exclusions
+        shell: pwsh
+        run: ./tools/check-dependencies.ps1
       - run: go test -v ./...
       - run: go vet ./...
       - run: |
@@ -55,3 +58,6 @@ jobs:
           if (Test-Path "$out\signing\local.pass") {throw 'Unexpected plaintext password'}
           .\tools\build-app.ps1 -OutDir $out -SigningDir "$out\signing"
           .\tools\build-service.ps1 -OutDir $out -AppUid 10123 -Tests
+      - name: Verify host and ARM dependency exclusions
+        shell: powershell
+        run: .\tools\check-dependencies.ps1 -Overlay "$env:RUNNER_TEMP\tolino\overlay.json"
